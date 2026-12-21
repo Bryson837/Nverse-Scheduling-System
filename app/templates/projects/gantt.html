@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}Gantt Chart — Nverse Scheduling{% endblock %}
+{% block page_title %}Gantt Chart{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.css">
+<style>
+  /* ── Container ─────────────────────────────────────────────────────────── */
+  .gantt-wrap {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 230px);
+    min-height: 300px;
+  }
+
+  /* ── Base overrides ────────────────────────────────────────────────────── */
+  .gantt .grid-header { fill: #f8fafc; }
+  .gantt .grid-row    { fill: #fff; }
+  .gantt .grid-row:nth-child(even) { fill: #f8fafc; }
+  .gantt .row-line    { stroke: #f1f5f9; }
+  .gantt .tick        { stroke: #e2e8f0; stroke-width: 1; }
+  .gantt .today-highlight { fill: #fecaca; opacity: 0.4; }
+  .gantt .bar-label   { fill: #1e293b; font-size: 11px; font-weight: 500; }
+  .gantt .lower-text,
+  .gantt .upper-text  { fill: #64748b; font-size: 11px; }
+
+  /* ── Default bar (no custom class) ────────────────────────────────────── */
+  .gantt .bar          { fill: #dbeafe; rx: 4; }
+  .gantt .bar-progress { fill: #3b82f6; }
+
+  /* ── Priority / status classes ─────────────────────────────────────────── */
+  .gantt .bar-wrapper.gantt-high .bar          { fill: #fee2e2; }
+  .gantt .bar-wrapper.gantt-high .bar-progress { fill: #f87171; }
+
+  .gantt .bar-wrapper.gantt-medium .bar          { fill: #fef3c7; }
+  .gantt .bar-wrapper.gantt-medium .bar-progress { fill: #fbbf24; }
+
+  .gantt .bar-wrapper.gantt-low .bar          { fill: #dcfce7; }
+  .gantt .bar-wrapper.gantt-low .bar-progress { fill: #4ade80; }
+
+  .gantt .bar-wrapper.gantt-hold .bar          { fill: #f1f5f9; }
+  .gantt .bar-wrapper.gantt-hold .bar-progress { fill: #94a3b8; }
+  .gantt .bar-wrapper.gantt-hold .bar-label    { fill: #94a3b8; }
+
+  .gantt .bar-wrapper.gantt-done .bar          { fill: #dcfce7; }
+  .gantt .bar-wrapper.gantt-done .bar-progress { fill: #22c55e; }
+
+  /* ── Milestone bars ─────────────────────────────────────────────────────── */
+  .gantt .bar-wrapper.gantt-ms .bar          { fill: #ede9fe; }
+  .gantt .bar-wrapper.gantt-ms .bar-progress { fill: #a78bfa; }
+  .gantt .bar-wrapper.gantt-ms .bar-label    { fill: #6d28d9; font-size: 10px; }
+
+  .gantt .bar-wrapper.gantt-ms-done .bar          { fill: #dcfce7; }
+  .gantt .bar-wrapper.gantt-ms-done .bar-progress { fill: #22c55e; }
+  .gantt .bar-wrapper.gantt-ms-done .bar-label    { fill: #15803d; font-size: 10px; }
+
+  /* ── Popup ──────────────────────────────────────────────────────────────── */
+  .gantt-popup-wrapper {
+    background: #fff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 8px 24px rgba(0,0,0,.10) !important;
+    padding: 0 !important;
+    min-width: 220px !important;
+  }
+  .gantt-popup-wrapper .title    { display: none; }
+  .gantt-popup-wrapper .subtitle { display: none; }
+  .gantt-popup-wrapper .pointer  { display: none; }
+
+  /* ── Legend dots ────────────────────────────────────────────────────────── */
+  .g-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('projects.list') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div>
+      <h1 class="mb-0" style="font-size:22px;">Gantt Chart</h1>
+      <p class="text-muted small mb-0">{{ projects | length }} project(s) &mdash; click a bar to open the project</p>
+    </div>
+  </div>
+
+  {# View mode #}
+  <div class="btn-group btn-group-sm" id="viewToggle">
+    <button class="btn btn-outline-secondary" data-mode="Day">Day</button>
+    <button class="btn btn-outline-secondary active" data-mode="Week">Week</button>
+    <button class="btn btn-outline-secondary" data-mode="Month">Month</button>
+  </div>
+</div>
+
+{# Legend #}
+<div class="d-flex flex-wrap gap-3 mb-3 small text-muted align-items-center">
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#f87171;"></span>High</span>
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#fbbf24;"></span>Medium</span>
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#4ade80;"></span>Low</span>
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#94a3b8;"></span>On hold</span>
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#22c55e;"></span>Completed</span>
+  <span class="d-flex align-items-center"><span class="g-dot" style="background:#a78bfa;"></span>Milestone</span>
+  <span class="d-flex align-items-center ms-2 text-primary" style="font-size:11px;">
+    <i class="bi bi-info-circle me-1"></i>Bar fill = hours budget used
+  </span>
+</div>
+
+{% if tasks_json == '[]' %}
+<div class="card p-5 text-center">
+  <i class="bi bi-bar-chart-steps fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-1">No projects to display.</p>
+  <p class="text-muted small">Add projects with start dates and deadlines to see them here.</p>
+  {% if current_user.is_admin() %}
+  <a href="{{ url_for('projects.add') }}" class="btn btn-dark btn-sm mt-2">Add Project</a>
+  {% endif %}
+</div>
+{% else %}
+<div class="gantt-wrap" id="ganttWrap">
+  <div id="gantt"></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+<script>
+  const tasks = {{ tasks_json | safe }};
+
+  const gantt = new Gantt('#gantt', tasks, {
+    view_mode: 'Week',
+    date_format: 'YYYY-MM-DD',
+    bar_height: 28,
+    bar_corner_radius: 5,
+    arrow_curve: 0,
+    padding: 12,
+    on_click: function(task) {
+      if (task.id.startsWith('p')) window.location.href = '/projects/' + task.id.slice(1);
+    },
+    on_date_change: null,
+    on_progress_change: null,
+    popup_trigger: 'hover',
+    custom_popup_html: function(task) {
+      const isMilestone = task.id.startsWith('ms');
+      const start = task._start.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+      const end   = task._end.toLocaleDateString('en-US',   {month:'short', day:'numeric', year:'numeric'});
+      const label = isMilestone ? 'Due' : 'Timeline';
+      const dateStr = isMilestone ? end : `${start} &rarr; ${end}`;
+      const progressHtml = (!isMilestone && task.progress > 0) ? `
+        <div style="margin-top:8px;">
+          <div style="background:#f1f5f9;border-radius:6px;height:5px;overflow:hidden;">
+            <div style="background:#3b82f6;width:${task.progress}%;height:100%;"></div>
+          </div>
+          <div style="color:#64748b;font-size:11px;margin-top:3px;">${task.progress}% of hour budget used</div>
+        </div>` : '';
+      return `
+        <div style="padding:12px 16px;font-family:inherit;">
+          <div style="font-size:13px;font-weight:600;color:#0f172a;margin-bottom:4px;">${task.name.trim()}</div>
+          <div style="font-size:11px;color:#64748b;">${label}: ${dateStr}</div>
+          ${progressHtml}
+        </div>`;
+    },
+  });
+
+  // View toggle
+  document.querySelectorAll('#viewToggle button').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('#viewToggle button').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      gantt.change_view_mode(this.dataset.mode);
+      setTimeout(drawTodayLine, 80);
+    });
+  });
+
+  // Draw a bold red TODAY line using the position of Frappe's own today-highlight rect.
+  // That rect's x attribute is calculated by Frappe internally and is always accurate.
+  function drawTodayLine() {
+    const svg = document.querySelector('#gantt svg');
+    const highlight = document.querySelector('#gantt .today-highlight');
+    if (!svg || !highlight) return;
+
+    document.querySelectorAll('.today-line-group').forEach(el => el.remove());
+
+    const hx = parseFloat(highlight.getAttribute('x') || 0);
+    const hw = parseFloat(highlight.getAttribute('width') || 0);
+    const x  = hx + hw / 2;   // centre of the highlighted column = today
+    const h  = parseFloat(svg.getAttribute('height') || svg.getBoundingClientRect().height);
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.classList.add('today-line-group');
+
+    // Vertical line
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x); line.setAttribute('x2', x);
+    line.setAttribute('y1', 0); line.setAttribute('y2', h);
+    line.setAttribute('stroke', '#dc2626');
+    line.setAttribute('stroke-width', '2.5');
+    line.setAttribute('stroke-dasharray', '6 3');
+    g.appendChild(line);
+
+    // Pill label at the top
+    const pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    pill.setAttribute('x', x - 22); pill.setAttribute('y', 4);
+    pill.setAttribute('width', 44);  pill.setAttribute('height', 16);
+    pill.setAttribute('rx', 8);
+    pill.setAttribute('fill', '#dc2626');
+    g.appendChild(pill);
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', x); txt.setAttribute('y', 16);
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('fill', '#fff');
+    txt.setAttribute('font-size', '9');
+    txt.setAttribute('font-weight', '700');
+    txt.setAttribute('font-family', 'inherit');
+    txt.setAttribute('letter-spacing', '0.5');
+    txt.textContent = 'TODAY';
+    g.appendChild(txt);
+
+    svg.appendChild(g);
+  }
+
+  setTimeout(drawTodayLine, 150);
+</script>
+{% endblock %}

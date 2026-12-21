@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Nverse Scheduling{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet" />
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% if current_user.is_authenticated %}
+
+  <!-- Mobile overlay -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <a href="{{ url_for('main.dashboard') }}">
+        <span class="brand-icon"><i class="bi bi-layers-fill text-white"></i></span>
+        <span>
+          Nverse
+          <span class="brand-sub">Scheduling System</span>
+        </span>
+      </a>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a href="{{ url_for('main.dashboard') }}"
+         class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+        <i class="bi bi-speedometer2"></i> Dashboard
+      </a>
+      <a href="{{ url_for('calendar.view') }}"
+         class="nav-link {% if request.blueprint == 'calendar' %}active{% endif %}">
+        <i class="bi bi-calendar3"></i> Calendar
+      </a>
+
+      {% if current_user.is_admin() %}
+      <div class="nav-section-label">Management</div>
+      <a href="{{ url_for('projects.list') }}"
+         class="nav-link {% if request.blueprint == 'projects' and request.endpoint != 'projects.gantt' %}active{% endif %}">
+        <i class="bi bi-folder2-open"></i> Projects
+        {% if nav_projects is defined %}<span class="nav-count">{{ nav_projects }}</span>{% endif %}
+      </a>
+      <a href="{{ url_for('projects.gantt') }}"
+         class="nav-link {% if request.endpoint == 'projects.gantt' %}active{% endif %}">
+        <i class="bi bi-bar-chart-steps"></i> Gantt Chart
+      </a>
+      <a href="{{ url_for('employees.list') }}"
+         class="nav-link {% if request.blueprint == 'employees' %}active{% endif %}">
+        <i class="bi bi-people"></i> Employees
+        {% if nav_employees is defined %}<span class="nav-count">{{ nav_employees }}</span>{% endif %}
+      </a>
+      <a href="{{ url_for('clients.list') }}"
+         class="nav-link {% if request.blueprint == 'clients' %}active{% endif %}">
+        <i class="bi bi-building"></i> Clients
+        {% if nav_clients is defined %}<span class="nav-count">{{ nav_clients }}</span>{% endif %}
+      </a>
+
+      <a href="{{ url_for('tasks.list') }}"
+         class="nav-link {% if request.blueprint == 'tasks' %}active{% endif %}">
+        <i class="bi bi-check2-square"></i> Admin Tasks
+        {% if nav_tasks is defined and nav_tasks > 0 %}
+          <span class="nav-count">{{ nav_tasks }}</span>
+        {% endif %}
+      </a>
+
+      <div class="nav-section-label">System</div>
+      <a href="{{ url_for('admin.panel') }}"
+         class="nav-link {% if request.endpoint == 'admin.panel' or request.endpoint == 'admin.change_role' %}active{% endif %}">
+        <i class="bi bi-shield-check"></i> User Management
+      </a>
+      <a href="{{ url_for('admin.archive') }}"
+         class="nav-link {% if request.endpoint == 'admin.archive' %}active{% endif %}">
+        <i class="bi bi-archive"></i> Archive
+        {% if nav_archived is defined and nav_archived > 0 %}
+          <span class="nav-count" style="background:#ef4444;">{{ nav_archived }}</span>
+        {% endif %}
+      </a>
+
+      <div class="nav-section-label">Time</div>
+      <a href="{{ url_for('timelog.reports') }}"
+         class="nav-link {% if request.endpoint == 'timelog.reports' %}active{% endif %}">
+        <i class="bi bi-clock-history"></i> Time Reports
+      </a>
+      <a href="{{ url_for('timelog.capacity') }}"
+         class="nav-link {% if request.endpoint == 'timelog.capacity' %}active{% endif %}">
+        <i class="bi bi-bar-chart-steps"></i> Capacity
+      </a>
+
+      {% else %}
+      <div class="nav-section-label">My Work</div>
+      <a href="{{ url_for('projects.list') }}"
+         class="nav-link {% if request.blueprint == 'projects' and request.endpoint != 'projects.gantt' %}active{% endif %}">
+        <i class="bi bi-folder2-open"></i> My Projects
+      </a>
+      <a href="{{ url_for('projects.gantt') }}"
+         class="nav-link {% if request.endpoint == 'projects.gantt' %}active{% endif %}">
+        <i class="bi bi-bar-chart-steps"></i> Gantt Chart
+      </a>
+      <a href="{{ url_for('timelog.sheet') }}"
+         class="nav-link {% if request.blueprint == 'timelog' %}active{% endif %}">
+        <i class="bi bi-pencil-square"></i> Log Hours
+      </a>
+      <a href="{{ url_for('tasks.list') }}"
+         class="nav-link {% if request.blueprint == 'tasks' %}active{% endif %}">
+        <i class="bi bi-check2-square"></i> My Tasks
+        {% if nav_my_tasks is defined and nav_my_tasks > 0 %}
+          <span class="nav-count">{{ nav_my_tasks }}</span>
+        {% endif %}
+      </a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+      <a href="{{ url_for('auth.logout') }}" class="nav-link" style="color: #f87171;">
+        <i class="bi bi-box-arrow-left"></i> Log Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main wrapper -->
+  <div class="main-wrapper">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="d-flex align-items-center gap-2">
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <span class="topbar-title">{% block page_title %}{% endblock %}</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-secondary-subtle text-secondary-emphasis fw-normal" style="font-size:12px;">
+          {{ current_user.role | capitalize }}
+        </span>
+        <span class="text-muted" style="font-size:13px;">{{ current_user.username }}</span>
+      </div>
+    </header>
+
+    <!-- Flash messages + page content -->
+    <main class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show mb-4" role="alert">
+              <i class="bi bi-{% if category == 'success' %}check-circle-fill{% elif category == 'danger' %}exclamation-circle-fill{% elif category == 'warning' %}exclamation-triangle-fill{% else %}info-circle-fill{% endif %} me-2"></i>
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+{% else %}
+
+  <!-- Unauthenticated: centered card layout -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="position-fixed top-0 start-50 translate-middle-x pt-3" style="z-index:9999;min-width:360px;">
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="min-vh-100 d-flex align-items-center justify-content-center" style="background:#f1f5f9;">
+    {% block auth_content %}{% endblock %}
+  </div>
+
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Auto-grow textareas
+  function autoGrow(el) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('textarea.auto-grow').forEach(el => {
+      autoGrow(el);
+      el.addEventListener('input', () => autoGrow(el));
+    });
+  });
+
+  // Mobile sidebar toggle
+  const toggle = document.getElementById('sidebarToggle');
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('open');
+    });
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+    });
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

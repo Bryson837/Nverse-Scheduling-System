@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Employees — Nverse Scheduling{% endblock %}
+{% block page_title %}Employees{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Employees</h1>
+    <p class="subtitle">Staff members, capacity, and workload.</p>
+  </div>
+  <a href="{{ url_for('employees.add') }}" class="btn btn-dark">
+    <i class="bi bi-person-plus me-1"></i> Add Employee
+  </a>
+</div>
+
+{% if employees %}
+<div class="mb-3">
+  <div class="input-group input-group-sm" style="max-width:340px;">
+    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" id="emp-search" class="form-control" placeholder="Search employees…" oninput="filterEmployees()">
+  </div>
+</div>
+<div class="table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Position</th>
+        <th>Capacity</th>
+        <th>Allocated</th>
+        <th>Load</th>
+        <th>Skills</th>
+        <th>Account</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for emp in employees %}
+        {% set alloc = emp.total_allocated_hours %}
+        {% set pct = ((alloc / emp.availability_hours * 100) | int) if emp.availability_hours > 0 else 0 %}
+      <tr>
+        <td>
+          <a href="{{ url_for('employees.detail', employee_id=emp.id) }}"
+             class="fw-medium text-decoration-none text-dark">{{ emp.name }}</a>
+        </td>
+        <td class="text-muted">{{ emp.position or "—" }}</td>
+        <td>{{ emp.availability_hours }}h/wk</td>
+        <td>{{ alloc }}h/wk</td>
+        <td style="min-width:120px;">
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1" style="height:5px;border-radius:3px;">
+              <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 80 %}bg-warning{% else %}bg-success{% endif %}"
+                   style="width:{{ [pct, 100] | min }}%;"></div>
+            </div>
+            <span class="small text-muted" style="min-width:32px;">{{ pct }}%</span>
+          </div>
+        </td>
+        <td class="text-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+            title="{{ emp.skills or '' }}">{{ emp.skills or "—" }}</td>
+        <td>
+          {% if emp.user %}
+            <span class="badge bg-success-subtle text-success-emphasis">{{ emp.user.username }}</span>
+          {% else %}
+            <span class="text-muted small">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <a href="{{ url_for('employees.detail', employee_id=emp.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">View</a>
+          <a href="{{ url_for('employees.edit', employee_id=emp.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+          <form method="POST" action="{{ url_for('employees.delete', employee_id=emp.id) }}" class="d-inline"
+                onsubmit="return confirm('Delete {{ emp.name }}? Their assignments will also be removed.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div id="no-emp" class="empty-state" style="display:none;">
+    <i class="bi bi-search"></i>
+    <p class="mb-0">No employees match your search.</p>
+  </div>
+</div>
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-people fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-3">No employees yet.</p>
+  <a href="{{ url_for('employees.add') }}" class="btn btn-dark">Add First Employee</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterEmployees() {
+    const q = document.getElementById('emp-search').value.toLowerCase();
+    const rows = document.querySelectorAll('tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = !q || row.textContent.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-emp').style.display = visible === 0 ? 'block' : 'none';
+  }
+</script>
+{% endblock %}

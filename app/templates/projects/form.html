@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{% if edit_mode %}Edit Project{% else %}New Project{% endif %} — Nverse Scheduling{% endblock %}
+{% block page_title %}{% if edit_mode %}Edit Project{% else %}New Project{% endif %}{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{% if edit_mode %}{{ url_for('projects.detail', project_id=project.id) }}{% else %}{{ url_for('projects.list') }}{% endif %}"
+     class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h1 class="mb-0" style="font-size:22px;">
+    {% if edit_mode %}Edit Project{% else %}New Project{% endif %}
+  </h1>
+</div>
+
+<div class="form-card">
+  <form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+
+    {# Identity #}
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        {{ form.client_id.label(class="form-label") }}
+        {{ form.client_id(class="form-select" + (" is-invalid" if form.client_id.errors else "")) }}
+        {% for e in form.client_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-3">
+        {{ form.project_number.label(class="form-label") }}
+        {{ form.project_number(class="form-control" + (" is-invalid" if form.project_number.errors else ""),
+                               placeholder="e.g. 2025-001", maxlength=20) }}
+        {% for e in form.project_number.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-3">
+        {{ form.project_type.label(class="form-label") }}
+        {{ form.project_type(class="form-select") }}
+      </div>
+    </div>
+
+    <div class="mb-3">
+      {{ form.name.label(class="form-label") }}
+      {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""),
+                   placeholder="Project name", maxlength=150) }}
+      {% for e in form.name.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.location.label(class="form-label") }}
+      {{ form.location(class="form-control", placeholder="123 Main St, Raleigh, NC", maxlength=200) }}
+    </div>
+
+    <div class="mb-3">
+      {{ form.description.label(class="form-label") }}
+      {{ form.description(class="form-control auto-grow", rows=3,
+                          placeholder="Scope notes, program summary, or key context…",
+                          maxlength=2000) }}
+      {% for e in form.description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    </div>
+
+    {# Status & scheduling #}
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        {{ form.phase.label(class="form-label") }}
+        {{ form.phase(class="form-select") }}
+      </div>
+      <div class="col-md-3">
+        {{ form.status.label(class="form-label") }}
+        {{ form.status(class="form-select") }}
+      </div>
+      <div class="col-md-2">
+        {{ form.priority.label(class="form-label") }}
+        {{ form.priority(class="form-select") }}
+      </div>
+      <div class="col-md-3">
+        {{ form.deadline.label(class="form-label") }}
+        {{ form.deadline(class="form-control" + (" is-invalid" if form.deadline.errors else ""), type="date") }}
+        {% for e in form.deadline.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        {{ form.start_date.label(class="form-label") }}
+        {{ form.start_date(class="form-control", type="date") }}
+        <div class="form-text">Used to calculate burn rate.</div>
+      </div>
+    </div>
+
+    {# Fee & budget #}
+    <hr class="my-3">
+    <p class="small text-muted text-uppercase mb-3" style="letter-spacing:.06em;font-size:11px;">Fee &amp; Budget</p>
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        {{ form.construction_cost.label(class="form-label") }}
+        <div class="input-group">
+          <span class="input-group-text">$</span>
+          {{ form.construction_cost(class="form-control" + (" is-invalid" if form.construction_cost.errors else ""),
+                                    placeholder="0", type="text", inputmode="numeric") }}
+        </div>
+        {% for e in form.construction_cost.errors %}
+          <div class="text-danger small mt-1">{{ e }}</div>
+        {% endfor %}
+        <div class="form-text">Estimated construction cost.</div>
+      </div>
+      <div class="col-md-4">
+        {{ form.fee_budget.label(class="form-label") }}
+        <div class="input-group">
+          <span class="input-group-text">$</span>
+          {{ form.fee_budget(class="form-control" + (" is-invalid" if form.fee_budget.errors else ""),
+                             placeholder="0", type="text", inputmode="numeric") }}
+        </div>
+        {% for e in form.fee_budget.errors %}
+          <div class="text-danger small mt-1">{{ e }}</div>
+        {% endfor %}
+        <div class="form-text">Your firm's total fee for this project.</div>
+      </div>
+      <div class="col-md-4">
+        {{ form.budget_hours.label(class="form-label") }}
+        <div class="input-group">
+          {{ form.budget_hours(class="form-control" + (" is-invalid" if form.budget_hours.errors else ""),
+                               placeholder="0", type="text", inputmode="numeric") }}
+          <span class="input-group-text">hrs</span>
+        </div>
+        {% for e in form.budget_hours.errors %}
+          <div class="text-danger small mt-1">{{ e }}</div>
+        {% endfor %}
+        <div class="form-text">Total hours budgeted. Enables burn rate &amp; forecast.</div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      {{ form.submit(class="btn btn-dark") }}
+      {% if edit_mode %}
+        <a href="{{ url_for('projects.detail', project_id=project.id) }}"
+           class="btn btn-outline-secondary">Cancel</a>
+      {% else %}
+        <a href="{{ url_for('projects.list') }}" class="btn btn-outline-secondary">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

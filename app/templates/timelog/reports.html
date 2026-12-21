@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Time Reports — Nverse Scheduling{% endblock %}
+{% block page_title %}Time Reports{% endblock %}
+
+{% block content %}
+
+{# ── Week navigation ──────────────────────────────────────────────────────── #}
+<div class="page-header">
+  <div>
+    <h1>Time Reports</h1>
+    <p class="subtitle">Hours logged by the team this week.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('timelog.reports', week=prev_week.isoformat()) }}"
+       class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-chevron-left"></i>
+    </a>
+    <span class="fw-medium" style="min-width:200px;text-align:center;">
+      {{ week_of.strftime("%b %d") }} – {{ week_end.strftime("%b %d, %Y") }}
+    </span>
+    <a href="{{ url_for('timelog.reports', week=next_week.isoformat()) }}"
+       class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-chevron-right"></i>
+    </a>
+  </div>
+</div>
+
+{# ── Per-employee summary cards ────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  {% for emp in employees %}
+    {% set week_hours = grid[emp.id].values() | sum(attribute='hours') %}
+    {% set recent = weekly_totals[emp.id] %}
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <a href="{{ url_for('employees.detail', employee_id=emp.id) }}"
+             class="fw-medium text-decoration-none text-dark">{{ emp.name }}</a>
+          <div class="text-muted small">{{ emp.position or "—" }}</div>
+        </div>
+        <div class="text-end">
+          <div class="fw-medium" style="font-size:20px;">{{ week_hours }}h</div>
+          <div class="text-muted small">this week</div>
+        </div>
+      </div>
+
+      {# Project breakdown for this week #}
+      {% set emp_entries = grid[emp.id] %}
+      {% if emp_entries %}
+        {% for project_id, entry in emp_entries.items() %}
+          {% if entry.hours > 0 %}
+          <div class="d-flex justify-content-between align-items-center py-1 border-top">
+            <span class="small text-muted">
+              <a href="{{ url_for('projects.detail', project_id=project_id) }}"
+                 class="text-muted text-decoration-none">{{ entry.project.name }}</a>
+            </span>
+            <span class="small fw-medium">{{ entry.hours }}h</span>
+          </div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <div class="text-muted small border-top pt-2">No hours logged yet.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# ── Project totals this week ─────────────────────────────────────────────── #}
+{% if active_projects %}
+<div class="table-card mb-3">
+  <div class="card-header-row">
+    <h5>Hours by Project This Week</h5>
+  </div>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Project</th>
+        <th>Phase</th>
+        {% for emp in employees %}<th class="text-center">{{ emp.name.split()[0] }}</th>{% endfor %}
+        <th class="text-center fw-medium">Total</th>
+        <th class="text-center">Budget Used</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% from "macros.html" import phase_badge %}
+      {% for project in active_projects %}
+        {% set project_total = [] %}
+        {% for emp in employees %}
+          {% set entry = grid[emp.id].get(project.id) %}
+          {% if entry %}{% set _ = project_total.append(entry.hours) %}{% endif %}
+        {% endfor %}
+        {% set row_total = project_total | sum %}
+        {% if row_total > 0 or project.assignments | length > 0 %}
+        <tr>
+          <td>
+            <a href="{{ url_for('projects.detail', project_id=project.id) }}"
+               class="fw-medium text-decoration-none text-dark">
+              {% if project.project_number %}
+                <span class="text-muted me-1" style="font-size:11px;">{{ project.project_number }}</span>
+              {% endif %}
+              {{ project.name }}
+            </a>
+          </td>
+          <td>{{ phase_badge(project.phase) }}</td>
+          {% for emp in employees %}
+            {% set entry = grid[emp.id].get(project.id) %}
+            <td class="text-center text-muted">{{ entry.hours if entry and entry.hours else "—" }}</td>
+          {% endfor %}
+          <td class="text-center fw-medium">{{ row_total if row_total else "—" }}</td>
+          <td class="text-center">
+            {% if project.budget_hours %}
+              <span class="small text-muted">{{ project.budget_pct_used }}% ({{ project.hours_logged }}h / {{ project.budget_hours }}h)</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

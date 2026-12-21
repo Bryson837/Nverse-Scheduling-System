@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Add User — Nverse Scheduling{% endblock %}
+{% block page_title %}Add User{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{{ url_for('admin.panel') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h1 class="mb-0" style="font-size:22px;">Add User</h1>
+</div>
+
+<div class="form-card" style="max-width:480px;">
+  <form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+      {{ form.username.label(class="form-label") }}
+      {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else ""),
+                       placeholder="Choose a username", autofocus=true, maxlength=100) }}
+      {% for e in form.username.errors %}
+        <div class="invalid-feedback">{{ e }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.password.label(class="form-label") }}
+      {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""),
+                       placeholder="Min 6 characters") }}
+      {% for e in form.password.errors %}
+        <div class="invalid-feedback">{{ e }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="mb-4">
+      {{ form.confirm_password.label(class="form-label") }}
+      {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""),
+                                placeholder="Repeat password") }}
+      {% for e in form.confirm_password.errors %}
+        <div class="invalid-feedback">{{ e }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="d-flex gap-2">
+      {{ form.submit(class="btn btn-dark") }}
+      <a href="{{ url_for('admin.panel') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

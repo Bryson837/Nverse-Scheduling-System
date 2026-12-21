@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{% if edit_mode %}Edit Task{% else %}New Task{% endif %} — Nverse Scheduling{% endblock %}
+{% block page_title %}{% if edit_mode %}Edit Task{% else %}New Task{% endif %}{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{{ url_for('tasks.list') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h1 class="mb-0" style="font-size:22px;">
+    {% if edit_mode %}Edit Task{% else %}New Task{% endif %}
+  </h1>
+</div>
+
+<div class="form-card">
+  <form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+      {{ form.title.label(class="form-label") }}
+      {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else ""),
+                    placeholder="e.g. Run payroll, Send client invoice #47, Follow up with Smith proposal",
+                    maxlength=200) }}
+      {% for e in form.title.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-{{ '4' if current_user.is_admin() else '6' }}">
+        {{ form.category.label(class="form-label") }}
+        {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+        {% for e in form.category.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+      </div>
+      {% if current_user.is_admin() %}
+      <div class="col-md-4">
+        {{ form.assigned_to_id.label(class="form-label") }}
+        {{ form.assigned_to_id(class="form-select") }}
+      </div>
+      {% endif %}
+      <div class="col-md-{{ '4' if current_user.is_admin() else '6' }}">
+        {{ form.due_date.label(class="form-label") }}
+        {{ form.due_date(class="form-control", type="date") }}
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        {{ form.priority.label(class="form-label") }}
+        {{ form.priority(class="form-select") }}
+      </div>
+      <div class="col-md-8">
+        {{ form.recurrence.label(class="form-label") }}
+        {{ form.recurrence(class="form-select") }}
+        <div class="form-text">
+          Recurring tasks automatically create the next occurrence when marked complete.
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-4">
+      {{ form.description.label(class="form-label") }}
+      {{ form.description(class="form-control auto-grow", rows=3,
+                          placeholder="Any notes, instructions, or context for this task…",
+                          maxlength=2000) }}
+    </div>
+
+    <div class="d-flex gap-2">
+      {{ form.submit(class="btn btn-dark") }}
+      <a href="{{ url_for('tasks.list') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

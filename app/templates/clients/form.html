@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{% if edit_mode %}Edit Client{% else %}Add Client{% endif %} — Nverse Scheduling{% endblock %}
+{% block page_title %}{% if edit_mode %}Edit Client{% else %}Add Client{% endif %}{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{{ url_for('clients.list') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h1 class="mb-0" style="font-size:22px;">
+    {% if edit_mode %}Edit Client{% else %}Add Client{% endif %}
+  </h1>
+</div>
+
+<div class="form-card">
+  <form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+      {{ form.name.label(class="form-label") }}
+      {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""),
+                   placeholder="Company or client name", maxlength=150) }}
+      {% for e in form.name.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.contact_name.label(class="form-label") }}
+      {{ form.contact_name(class="form-control", placeholder="Primary contact person", maxlength=150) }}
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-7">
+        {{ form.contact_email.label(class="form-label") }}
+        {{ form.contact_email(class="form-control", placeholder="contact@example.com", maxlength=150) }}
+      </div>
+      <div class="col-md-5">
+        {{ form.contact_phone.label(class="form-label") }}
+        {{ form.contact_phone(class="form-control", placeholder="(555) 000-0000", maxlength=50) }}
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      {{ form.submit(class="btn btn-dark") }}
+      <a href="{{ url_for('clients.list') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

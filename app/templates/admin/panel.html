@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}User Management — Nverse Scheduling{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>User Management</h1>
+    <p class="subtitle">Manage login accounts and roles.</p>
+  </div>
+  <a href="{{ url_for('auth.register') }}" class="btn btn-dark">
+    <i class="bi bi-person-plus me-1"></i> Add User
+  </a>
+</div>
+
+<div class="table-card">
+  <div class="card-header-row">
+    <h5>All Users</h5>
+    <span class="text-muted" style="font-size:12px;">{{ users | length }} total</span>
+  </div>
+  <table class="table mb-0">
+    <thead>
+      <tr>
+        <th>Username</th>
+        <th>Role</th>
+        <th>Linked Employee</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <tr>
+        <td class="fw-medium">{{ user.username }}</td>
+        <td>
+          {% if user.role == "admin" %}
+            <span class="badge bg-danger-subtle text-danger-emphasis">Admin</span>
+          {% else %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">Employee</span>
+          {% endif %}
+        </td>
+        <td class="text-muted">
+          {% if user.employee %}
+            <a href="{{ url_for('employees.detail', employee_id=user.employee.id) }}"
+               class="text-muted text-decoration-none">{{ user.employee.name }}</a>
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if user.id == current_user.id %}
+            <span class="text-muted small">You</span>
+          {% else %}
+            <form method="POST" action="{{ url_for('admin.change_role', user_id=user.id) }}"
+                  class="d-inline"
+                  onsubmit="return confirm('Change {{ user.username }} to {{ 'Employee' if user.role == 'admin' else 'Admin' }}?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if user.role == "admin" %}
+                <button class="btn btn-sm btn-outline-secondary">
+                  <i class="bi bi-arrow-down-circle me-1"></i>Make Employee
+                </button>
+              {% else %}
+                <button class="btn btn-sm btn-outline-danger">
+                  <i class="bi bi-arrow-up-circle me-1"></i>Make Admin
+                </button>
+              {% endif %}
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card mt-3 p-3" style="border-left:4px solid #3b82f6;background:#eff6ff;">
+  <div class="d-flex gap-3 align-items-start">
+    <i class="bi bi-info-circle text-primary mt-1"></i>
+    <div class="small">
+      <strong>Roles explained:</strong><br>
+      <span class="text-muted">
+        <strong>Admin</strong> — full access to all projects, employees, clients, time reports, and user management.<br>
+        <strong>Employee</strong> — can view their own assigned projects, log hours on the timesheet, and view the calendar.
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3 p-4">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h6 class="mb-1">Database Backup</h6>
+      <p class="text-muted small mb-0">
+        Download a point-in-time snapshot of all data. Safe to run while the app is live.
+      </p>
+    </div>
+    <a href="{{ url_for('admin.backup_download') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-download me-1"></i> Download Backup
+    </a>
+  </div>
+</div>
+{% endblock %}

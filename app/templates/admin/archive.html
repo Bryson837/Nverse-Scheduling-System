@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% from "macros.html" import phase_badge, project_status_badge %}
+{% block title %}Archive — Nverse Scheduling{% endblock %}
+{% block page_title %}Archive{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Archive</h1>
+    <p class="subtitle">Records removed from active views. Use the button to permanently delete items older than {{ archive_days }} days.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if eligible_purge > 0 %}
+    <form method="POST" action="{{ url_for('admin.purge_old') }}"
+          onsubmit="return confirm('Permanently delete {{ eligible_purge }} item(s) older than {{ archive_days }} days? This cannot be undone.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-danger">
+        <i class="bi bi-trash3 me-1"></i>Purge Old ({{ eligible_purge }})
+      </button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('admin.panel') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back to Admin
+    </a>
+  </div>
+</div>
+
+{% set total = archived_projects|length + archived_clients|length + archived_employees|length %}
+
+{% if total > 0 %}
+<div class="mb-3">
+  <div class="input-group input-group-sm" style="max-width:340px;">
+    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" id="archive-search" class="form-control" placeholder="Search archive…" oninput="filterArchive()">
+  </div>
+</div>
+{% endif %}
+
+{% if total == 0 %}
+<div class="card p-5 text-center">
+  <i class="bi bi-archive fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-0">The archive is empty. Nothing has been deleted.</p>
+</div>
+{% endif %}
+
+{# ── Archived Projects ─────────────────────────────────────────────────────── #}
+{% if archived_projects %}
+<div class="table-card mb-4">
+  <div class="card-header-row">
+    <h5><i class="bi bi-folder2 me-2 text-muted"></i>Projects ({{ archived_projects|length }})</h5>
+  </div>
+  <table class="table mb-0">
+    <thead>
+      <tr>
+        <th>Project</th>
+        <th>Client</th>
+        <th>Phase</th>
+        <th>Status</th>
+        <th>Archived</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in archived_projects %}
+      {% set days_old = ((today - p.deleted_at).days) if p.deleted_at else 0 %}
+      {% set days_left = archive_days - days_old %}
+      <tr>
+        <td><span class="fw-medium">{{ p.name }}</span></td>
+        <td class="text-muted">{{ p.client.name }}</td>
+        <td>{{ phase_badge(p.phase) }}</td>
+        <td>{{ project_status_badge(p.status) }}</td>
+        <td class="text-muted small">
+          {{ p.deleted_at.strftime("%b %d, %Y") if p.deleted_at }}
+          {% if days_left <= 7 %}
+            <div><span class="badge bg-danger-subtle text-danger-emphasis">{{ days_left }}d left</span></div>
+          {% elif days_left <= 14 %}
+            <div><span class="badge bg-warning-subtle text-warning-emphasis">{{ days_left }}d left</span></div>
+          {% endif %}
+        </td>
+        <td class="text-nowrap">
+          <form method="POST" action="{{ url_for('admin.restore_project', project_id=p.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-success me-1">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.purge_project', project_id=p.id) }}" class="d-inline"
+                onsubmit="return confirm('Permanently delete {{ p.name }}? This cannot be undone.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete Forever</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── Archived Clients ──────────────────────────────────────────────────────── #}
+{% if archived_clients %}
+<div class="table-card mb-4">
+  <div class="card-header-row">
+    <h5><i class="bi bi-building me-2 text-muted"></i>Clients ({{ archived_clients|length }})</h5>
+  </div>
+  <table class="table mb-0">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Primary Contact</th>
+        <th>Projects</th>
+        <th>Archived</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in archived_clients %}
+      {% set days_old = ((today - c.deleted_at).days) if c.deleted_at else 0 %}
+      {% set days_left = archive_days - days_old %}
+      <tr>
+        <td class="fw-medium">{{ c.name }}</td>
+        <td class="text-muted">{{ c.contact_name or "—" }}</td>
+        <td class="text-muted">{{ c.projects|length }} project{{ "s" if c.projects|length != 1 }}</td>
+        <td class="text-muted small">
+          {{ c.deleted_at.strftime("%b %d, %Y") if c.deleted_at }}
+          {% if days_left <= 7 %}
+            <div><span class="badge bg-danger-subtle text-danger-emphasis">{{ days_left }}d left</span></div>
+          {% elif days_left <= 14 %}
+            <div><span class="badge bg-warning-subtle text-warning-emphasis">{{ days_left }}d left</span></div>
+          {% endif %}
+        </td>
+        <td class="text-nowrap">
+          <form method="POST" action="{{ url_for('admin.restore_client', client_id=c.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-success me-1">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.purge_client', client_id=c.id) }}" class="d-inline"
+                onsubmit="return confirm('Permanently delete {{ c.name }} and all their projects? This cannot be undone.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete Forever</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── Archived Employees ────────────────────────────────────────────────────── #}
+{% if archived_employees %}
+<div class="table-card mb-4">
+  <div class="card-header-row">
+    <h5><i class="bi bi-person me-2 text-muted"></i>Employees ({{ archived_employees|length }})</h5>
+  </div>
+  <table class="table mb-0">
+    <thead>
+      <tr>
+        <th>Employee</th>
+        <th>Position</th>
+        <th>Archived</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in archived_employees %}
+      {% set days_old = ((today - e.deleted_at).days) if e.deleted_at else 0 %}
+      {% set days_left = archive_days - days_old %}
+      <tr>
+        <td class="fw-medium">{{ e.name }}</td>
+        <td class="text-muted">{{ e.position or "—" }}</td>
+        <td class="text-muted small">
+          {{ e.deleted_at.strftime("%b %d, %Y") if e.deleted_at }}
+          {% if days_left <= 7 %}
+            <div><span class="badge bg-danger-subtle text-danger-emphasis">{{ days_left }}d left</span></div>
+          {% elif days_left <= 14 %}
+            <div><span class="badge bg-warning-subtle text-warning-emphasis">{{ days_left }}d left</span></div>
+          {% endif %}
+        </td>
+        <td class="text-nowrap">
+          <form method="POST" action="{{ url_for('admin.restore_employee', employee_id=e.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-success me-1">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.purge_employee', employee_id=e.id) }}" class="d-inline"
+                onsubmit="return confirm('Permanently delete {{ e.name }}? This cannot be undone.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete Forever</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterArchive() {
+    const q = document.getElementById('archive-search').value.toLowerCase();
+    document.querySelectorAll('.table-card tbody tr').forEach(row => {
+      row.style.display = (!q || row.textContent.toLowerCase().includes(q)) ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}

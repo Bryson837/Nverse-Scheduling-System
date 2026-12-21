@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% from "macros.html" import project_status_badge, priority_badge, phase_badge %}
+{% block title %}Projects — Nverse Scheduling{% endblock %}
+{% block page_title %}Projects{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Projects</h1>
+    <p class="subtitle">All firm projects.</p>
+  </div>
+  {% if current_user.is_admin() %}
+    <a href="{{ url_for('projects.add') }}" class="btn btn-dark">
+      <i class="bi bi-plus-lg me-1"></i> New Project
+    </a>
+  {% endif %}
+</div>
+
+{% if projects %}
+
+{# ── Search ────────────────────────────────────────────────────────────────── #}
+<div class="mb-3">
+  <div class="input-group input-group-sm" style="max-width:340px;">
+    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" id="proj-search" class="form-control" placeholder="Search projects…" oninput="applyFilters()">
+  </div>
+</div>
+
+{# ── Compute counts for tab badges ─────────────────────────────────────────── #}
+{% set active_count    = projects | selectattr('status', 'equalto', 'Active')    | list | length %}
+{% set completed_count = projects | selectattr('status', 'equalto', 'Completed') | list | length %}
+{% set other_count     = projects | rejectattr('status', 'in', ['Active','Completed']) | list | length %}
+
+{# ── Tab bar ───────────────────────────────────────────────────────────────── #}
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+  <button class="proj-tab btn btn-sm btn-dark"       data-filter="all"       onclick="filterProjects(this)">
+    All <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1 fw-normal">{{ projects | length }}</span>
+  </button>
+  <button class="proj-tab btn btn-sm btn-outline-secondary" data-filter="Active"    onclick="filterProjects(this)">
+    Active <span class="badge bg-success-subtle text-success-emphasis ms-1 fw-normal">{{ active_count }}</span>
+  </button>
+  {% if other_count > 0 %}
+  <button class="proj-tab btn btn-sm btn-outline-secondary" data-filter="On Hold"   onclick="filterProjects(this)">
+    On Hold <span class="badge bg-warning-subtle text-warning-emphasis ms-1 fw-normal">{{ other_count }}</span>
+  </button>
+  {% endif %}
+  <button class="proj-tab btn btn-sm btn-outline-secondary" data-filter="Completed" onclick="filterProjects(this)">
+    Completed <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1 fw-normal">{{ completed_count }}</span>
+  </button>
+
+  {# Phase filter pills — right side #}
+  <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+    <span class="small text-muted">Phase:</span>
+    <button class="phase-btn btn btn-xs active" data-phase="all" onclick="filterPhase(this)">All</button>
+    {% set seen_phases = [] %}
+    {% for p in projects %}
+      {% if p.phase and p.phase not in seen_phases %}
+        {% set _ = seen_phases.append(p.phase) %}
+        <button class="phase-btn btn btn-xs" data-phase="{{ p.phase }}" onclick="filterPhase(this)">{{ p.phase }}</button>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+{# ── Project table ─────────────────────────────────────────────────────────── #}
+<div class="table-card">
+  <table class="table mb-0" id="projects-table">
+    <thead>
+      <tr>
+        <th>Project</th>
+        <th>Client</th>
+        <th>Phase</th>
+        <th>Status</th>
+        <th>Deadline</th>
+        <th>Budget</th>
+        <th>Team</th>
+        {% if current_user.is_admin() %}<th></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in projects %}
+      <tr class="proj-row"
+          data-status="{{ p.status }}"
+          data-phase="{{ p.phase or '' }}">
+        <td>
+          <a href="{{ url_for('projects.detail', project_id=p.id) }}"
+             class="fw-medium text-decoration-none text-dark">{{ p.name }}</a>
+          {% if not current_user.is_admin() and p.id in assigned_ids %}
+            <span class="badge bg-primary-subtle text-primary-emphasis ms-1" style="font-size:10px;">Assigned</span>
+          {% endif %}
+          {% if p.location %}
+            <div class="text-muted" style="font-size:11px;">{{ p.location }}</div>
+          {% endif %}
+        </td>
+        <td class="text-muted">{{ p.client.name }}</td>
+        <td>{{ phase_badge(p.phase) }}</td>
+        <td>{{ project_status_badge(p.status) }}</td>
+        <td class="text-muted text-nowrap">
+          {% if p.deadline %}
+            {% set days_left = (p.deadline - today).days %}
+            {% if p.status != 'Completed' and days_left < 0 %}
+              <span class="text-danger fw-medium">{{ p.deadline.strftime("%b %d, %Y") }}</span>
+              <div style="font-size:11px;" class="text-danger">{{ (-days_left) }} days overdue</div>
+            {% elif p.status != 'Completed' and days_left <= 30 %}
+              <span class="text-warning-emphasis fw-medium">{{ p.deadline.strftime("%b %d, %Y") }}</span>
+              <div style="font-size:11px;" class="text-warning-emphasis">{{ days_left }} days left</div>
+            {% else %}
+              {{ p.deadline.strftime("%b %d, %Y") }}
+            {% endif %}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td class="text-nowrap">
+          {% if p.budget_hours %}
+            {% set pct = p.budget_pct_used %}
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height:5px;border-radius:3px;min-width:60px;">
+                <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 80 %}bg-warning{% else %}bg-primary{% endif %}"
+                     style="width:{{ [pct, 100] | min }}%;"></div>
+              </div>
+              <span class="small text-muted" style="min-width:34px;">{{ pct }}%</span>
+            </div>
+            <div class="text-muted" style="font-size:11px;">{{ p.hours_logged }}h / {{ p.budget_hours }}h</div>
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td class="text-muted">
+          {{ p.assignments | length }}
+          <span class="d-none d-xl-inline">person{{ "s" if p.assignments | length != 1 }}</span>
+        </td>
+        {% if current_user.is_admin() %}
+        <td class="text-nowrap">
+          <a href="{{ url_for('projects.edit', project_id=p.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+          <form method="POST" action="{{ url_for('projects.delete', project_id=p.id) }}" class="d-inline"
+                onsubmit="return confirm('Delete {{ p.name }}? This cannot be undone.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# Empty state shown by JS when no rows match #}
+  <div id="no-results" class="empty-state" style="display:none;">
+    <i class="bi bi-funnel"></i>
+    <p class="mb-0">No projects match the selected filters.</p>
+  </div>
+</div>
+
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-folder2-open fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-3">No projects found.</p>
+  {% if current_user.is_admin() %}
+    <a href="{{ url_for('projects.add') }}" class="btn btn-dark">Create First Project</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeStatus = 'all';
+  let activePhase  = 'all';
+
+  function applyFilters() {
+    const q = (document.getElementById('proj-search')?.value || '').toLowerCase();
+    const rows = document.querySelectorAll('.proj-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const statusMatch = activeStatus === 'all' || row.dataset.status === activeStatus;
+      const phaseMatch  = activePhase  === 'all' || row.dataset.phase  === activePhase;
+      const searchMatch = !q || row.textContent.toLowerCase().includes(q);
+      if (statusMatch && phaseMatch && searchMatch) {
+        row.style.display = '';
+        visible++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+    document.getElementById('no-results').style.display = visible === 0 ? 'block' : 'none';
+  }
+
+  function filterProjects(btn) {
+    document.querySelectorAll('.proj-tab').forEach(b => {
+      b.classList.remove('btn-dark');
+      b.classList.add('btn-outline-secondary');
+    });
+    btn.classList.add('btn-dark');
+    btn.classList.remove('btn-outline-secondary');
+    activeStatus = btn.dataset.filter;
+    applyFilters();
+  }
+
+  function filterPhase(btn) {
+    document.querySelectorAll('.phase-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activePhase = btn.dataset.phase;
+    applyFilters();
+  }
+</script>
+
+<style>
+  .btn-xs {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .btn-xs:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .btn-xs.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+</style>
+{% endblock %}

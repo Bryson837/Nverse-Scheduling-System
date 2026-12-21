@@ -1,0 +1,216 @@
+Person 2 - Authentication / User Access - Implementation Notes
+================================================================
+
+This file explains how each feature was implemented and where to find it.
+
+
+1. LOGIN
+--------
+What it does:
+  Users go to /login and see a form with username and password fields.
+  They type their credentials and click "Log In". If the credentials
+  match a user in the database, they get sent to the dashboard.
+  If not, they see "Invalid username or password."
+
+How it works:
+  - The login route is in app/routes.py (the login function)
+  - When the form is submitted, it looks up the username in the database
+  - Then it calls check_password() to compare what they typed against
+    the stored hashed password
+  - If it matches, Flask-Login's login_user() logs them in and creates a session
+
+Where to find it:
+  - Route: app/routes.py -> login()
+  - Template (the HTML page): app/templates/login.html
+  - Form definition: app/forms.py -> LoginForm
+
+
+2. LOGOUT
+---------
+What it does:
+  When a logged-in user clicks "Logout" in the nav bar, their session
+  is cleared and they get redirected back to the login page.
+
+How it works:
+  - The logout route calls Flask-Login's logout_user() which clears the session
+  - Then it redirects to the login page with a flash message "You have been logged out"
+
+Where to find it:
+  - Route: app/routes.py -> logout()
+  - The logout link is in the nav bar: app/templates/base.html
+
+
+3. SESSION HANDLING
+-------------------
+What it does:
+  Once you log in, the app remembers who you are as you click around
+  different pages. You don't have to log in again on every page.
+  If you close the browser or log out, the session ends.
+
+How it works:
+  - Flask-Login handles this. When login_user() is called, Flask stores
+    a session cookie in the browser
+  - On every page request, Flask-Login reads that cookie and loads the
+    user from the database using the user_loader function
+  - This is why you see "Welcome, admin!" on the dashboard - it knows
+    who you are from the session
+  - The session is NOT just the URL changing. It's a cookie stored in
+    your browser that Flask reads on every request
+
+Where to find it:
+  - Flask-Login setup: app/__init__.py (LoginManager and user_loader)
+  - login_user() call: app/routes.py -> login()
+  - logout_user() call: app/routes.py -> logout()
+
+
+4. ROLE-BASED ACCESS (ADMIN VS EMPLOYEE)
+-----------------------------------------
+What it does:
+  Admin users can see and access the Admin Panel page.
+  Employee users cannot - if they try to go to /admin they get
+  "Access denied. Admins only." and get redirected to the dashboard.
+  The nav bar also only shows the "Admin Panel" link for admin users.
+
+How it works:
+  - Every user in the database has a "role" field set to "admin" or "employee"
+  - The User model has an is_admin() method that checks if role == "admin"
+  - There is an admin_required decorator in routes.py that wraps any route
+    you want to protect. It checks if the current user is admin before
+    allowing access
+  - The nav bar in base.html uses an if statement to only show the
+    Admin Panel link if the user is an admin
+
+Where to find it:
+  - is_admin() method: app/models.py -> User class
+  - admin_required decorator: app/routes.py (top of file)
+  - Admin route: app/routes.py -> admin_panel()
+  - Nav bar conditional: app/templates/base.html (the {% if current_user.is_admin() %} block)
+
+
+5. CREATE LOGIN FORM/PAGE
+--------------------------
+What it does:
+  The login page at /login shows a form with username and password
+  fields and a "Log In" button.
+
+How it works:
+  - The form is defined using Flask-WTF (WTForms) in app/forms.py
+  - WTForms handles validation (making sure fields aren't empty)
+    and CSRF protection (security against fake form submissions)
+  - The HTML template in login.html renders this form using Jinja2 syntax
+    like {{ form.username() }} which generates the actual HTML input tags
+
+Where to find it:
+  - Form class: app/forms.py -> LoginForm
+  - HTML template: app/templates/login.html
+
+
+6. CHECK USER CREDENTIALS
+--------------------------
+What it does:
+  When someone submits the login form, the app checks if the username
+  exists and if the password they typed matches the stored password.
+
+How it works:
+  - First it queries the database: User.query.filter_by(username=...)
+  - If a user is found, it calls user.check_password(password)
+  - check_password() uses Werkzeug's check_password_hash() to compare
+    the typed password against the stored hash
+  - It NEVER stores or compares plain text passwords
+
+Where to find it:
+  - Password check in login: app/routes.py -> login() function
+  - check_password method: app/models.py -> User.check_password()
+
+
+7. STORE HASHED PASSWORDS
+--------------------------
+What it does:
+  Passwords are never stored as plain text. When a user is created,
+  their password is hashed (scrambled into an unreadable string)
+  before being saved to the database.
+
+How it works:
+  - The User model has set_password() which calls Werkzeug's
+    generate_password_hash() to turn "admin123" into something like
+    "pbkdf2:sha256:260000$abc123..." which is stored in password_hash
+  - You can see this in action in seed.py where test users are created
+  - Even if someone steals the database, they can't read the passwords
+
+Where to find it:
+  - set_password method: app/models.py -> User.set_password()
+  - Example usage: seed.py (where test users are created)
+
+
+8. RESTRICT ROUTES BASED ON ROLE
+---------------------------------
+What it does:
+  Some pages require you to be logged in (like the dashboard).
+  Some pages require you to be an admin (like the admin panel).
+  If you're not authorized, you get redirected.
+
+How it works:
+  - @login_required (from Flask-Login) blocks any page from users who
+    aren't logged in. It redirects them to /login
+  - @admin_required (custom decorator we wrote) blocks any page from
+    non-admin users. It checks is_admin() and redirects with an error
+
+Where to find it:
+  - @login_required: used on dashboard and logout routes in app/routes.py
+  - @admin_required: defined at top of app/routes.py, used on admin_panel route
+
+
+9. MAKE LOGOUT WORK
+--------------------
+What it does:
+  Clicking logout ends your session and sends you back to login.
+
+How it works:
+  - Same as section 2 above. logout_user() clears the session cookie.
+
+Where to find it:
+  - app/routes.py -> logout()
+
+
+WHAT IS THE FORMS FILE (forms.py)?
+-----------------------------------
+  Flask-WTF / WTForms is a library that helps you build HTML forms in Python.
+  Instead of writing raw HTML input tags, you define a form as a Python class.
+  This gives you:
+    - Automatic validation (check if fields are empty, email format, etc.)
+    - CSRF protection (prevents attackers from submitting fake forms)
+    - Easy rendering in templates using {{ form.fieldname() }}
+
+  Our forms.py has one form: LoginForm with username, password, and submit fields.
+  If we add registration, we would add a RegistrationForm here too.
+
+
+WHAT ARE TEMPLATES?
+--------------------
+  Templates are HTML files that Flask renders and sends to the browser.
+  They live in app/templates/ and use Jinja2 syntax (the {% %} and {{ }} tags).
+
+  Our templates:
+    - base.html: The shared layout (nav bar, flash messages) that all pages inherit from
+    - login.html: The login form page (extends base.html)
+    - dashboard.html: The page you see after logging in (extends base.html)
+    - admin.html: The admin-only page (extends base.html)
+
+  "Extends base.html" means each page reuses the same nav bar and layout
+  without repeating that code.
+
+
+FILES CREATED/MODIFIED BY PERSON 2
+------------------------------------
+  NEW files:
+    app/forms.py          - Login form (and registration form)
+    app/routes.py         - All auth routes (login, logout, register, dashboard, admin)
+    app/templates/base.html       - Shared page layout
+    app/templates/login.html      - Login page
+    app/templates/dashboard.html  - Dashboard page
+    app/templates/admin.html      - Admin-only page
+    seed.py               - Script to create test users
+
+  MODIFIED files:
+    app/__init__.py       - Added Flask-Login setup and blueprint registration
+    app/models.py         - Added set_password(), check_password(), is_admin() to User

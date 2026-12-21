@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Log Hours — Nverse Scheduling{% endblock %}
+{% block page_title %}Log Hours{% endblock %}
+
+{% block content %}
+
+{# ── Week navigation ──────────────────────────────────────────────────────── #}
+<div class="page-header">
+  <div>
+    <h1>Weekly Timesheet</h1>
+    <p class="subtitle">{{ current_user.employee.name }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('timelog.sheet', week=prev_week.isoformat()) }}"
+       class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-chevron-left"></i>
+    </a>
+    <span class="fw-medium" style="min-width:200px;text-align:center;">
+      {{ week_of.strftime("%b %d") }} – {{ week_end.strftime("%b %d, %Y") }}
+      {% if is_current %}
+        <span class="badge bg-primary-subtle text-primary-emphasis ms-1" style="font-size:10px;">This Week</span>
+      {% endif %}
+    </span>
+    <a href="{{ url_for('timelog.sheet', week=next_week.isoformat()) }}"
+       class="btn btn-sm btn-outline-secondary {% if next_week > week_of and is_current %}disabled{% endif %}">
+      <i class="bi bi-chevron-right"></i>
+    </a>
+  </div>
+</div>
+
+{% if projects %}
+<div class="form-card">
+  <form method="POST" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th style="width:40%;">Project</th>
+          <th class="text-muted" style="width:15%;">Allocated / wk</th>
+          <th style="width:18%;">Hours Logged</th>
+          <th>Notes <span class="text-muted fw-normal" style="font-size:11px;">(optional)</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set ns = namespace(total=0) %}
+        {% for project in projects %}
+          {% set entry = existing.get(project.id) %}
+          {% set logged = entry.hours if entry else 0 %}
+          {% set ns.total = ns.total + logged %}
+        <tr>
+          <td>
+            <a href="{{ url_for('projects.detail', project_id=project.id) }}"
+               class="text-decoration-none text-dark fw-medium">{{ project.name }}</a>
+            <div class="text-muted small">{{ project.client.name }}</div>
+          </td>
+          {% set max_h = allocated.get(project.id, 0) %}
+          <td class="text-muted align-middle">{{ max_h }}h</td>
+          <td class="align-middle">
+            <div class="input-group input-group-sm" style="max-width:110px;">
+              <input type="text" inputmode="numeric" name="hours_{{ project.id }}"
+                     class="form-control"
+                     value="{{ logged if logged else '' }}"
+                     placeholder="0"
+                     data-max="{{ max_h }}">
+              <span class="input-group-text">h</span>
+            </div>
+            {% if max_h > 0 %}
+              <div class="text-muted" style="font-size:11px;">max {{ max_h }}h</div>
+            {% endif %}
+          </td>
+          <td class="align-middle">
+            <input type="text" name="notes_{{ project.id }}"
+                   class="form-control form-control-sm"
+                   value="{{ entry.notes if entry and entry.notes else '' }}"
+                   placeholder="What did you work on?"
+                   maxlength="255">
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="table-light">
+          <td class="fw-medium">Total</td>
+          <td></td>
+          <td class="fw-medium">{{ ns.total }}h logged</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="p-3 border-top d-flex gap-2">
+      <button type="submit" class="btn btn-dark">
+        <i class="bi bi-check-lg me-1"></i> Save Hours
+      </button>
+      <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{# ── Recent weeks history ──────────────────────────────────────────────────── #}
+{% if history %}
+<div class="table-card mt-3">
+  <div class="card-header-row">
+    <h5>Recent Weeks</h5>
+  </div>
+  <table class="table">
+    <thead>
+      <tr><th>Week of</th><th>Project</th><th>Hours</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      {% for wk in history | sort(reverse=True) %}
+        {% for entry in history[wk] %}
+        <tr>
+          {% if loop.first %}
+          <td rowspan="{{ history[wk] | length }}" class="text-muted align-middle" style="white-space:nowrap;">
+            {{ wk.strftime("%b %d") }}
+          </td>
+          {% endif %}
+          <td>
+            <a href="{{ url_for('projects.detail', project_id=entry.project_id) }}"
+               class="text-decoration-none text-dark">{{ entry.project.name }}</a>
+          </td>
+          <td class="fw-medium">{{ entry.hours }}h</td>
+          <td class="text-muted small">{{ entry.notes or "—" }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-folder2-open fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-1">You have no active project assignments.</p>
+  <p class="text-muted small">An admin needs to assign you to a project before you can log hours.</p>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('input[data-max]').forEach(function(input) {
+    var max = parseInt(input.dataset.max) || 0;
+    if (max <= 0) return;
+    input.addEventListener('change', function() {
+      var v = parseInt(this.value);
+      if (isNaN(v) || v < 0) { this.value = ''; return; }
+      if (v > max) { this.value = max; }
+    });
+  });
+</script>
+{% endblock %}

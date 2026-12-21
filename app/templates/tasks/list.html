@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Admin Tasks — Nverse Scheduling{% endblock %}
+{% block page_title %}Admin Tasks{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if current_user.is_admin() %}Admin Tasks{% else %}My Tasks{% endif %}</h1>
+    <p class="subtitle">Payroll, invoicing, business development, and other office tasks.</p>
+  </div>
+  <a href="{{ url_for('tasks.add') }}" class="btn btn-dark">
+    <i class="bi bi-plus-lg me-1"></i> New Task
+  </a>
+</div>
+
+{% set open_tasks = tasks | rejectattr('status', 'equalto', 'Done') | list %}
+{% set done_tasks = tasks | selectattr('status', 'equalto', 'Done') | list %}
+{% set overdue    = open_tasks | selectattr('is_overdue') | list %}
+
+{# ── Search ────────────────────────────────────────────────────────────────── #}
+{% if tasks %}
+<div class="mb-3">
+  <div class="input-group input-group-sm" style="max-width:340px;">
+    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" id="task-search" class="form-control" placeholder="Search tasks…" oninput="applyFilters()">
+  </div>
+</div>
+{% endif %}
+
+{# ── Summary pills ────────────────────────────────────────────────────────── #}
+{% if tasks %}
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+  <button class="task-tab btn btn-sm btn-dark"            data-filter="open"     onclick="filterTasks(this)">
+    Open <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1 fw-normal">{{ open_tasks|length }}</span>
+  </button>
+  {% if overdue %}
+  <button class="task-tab btn btn-sm btn-outline-secondary" data-filter="overdue" onclick="filterTasks(this)">
+    Overdue <span class="badge bg-danger-subtle text-danger-emphasis ms-1 fw-normal">{{ overdue|length }}</span>
+  </button>
+  {% endif %}
+  <button class="task-tab btn btn-sm btn-outline-secondary" data-filter="done"   onclick="filterTasks(this)">
+    Done <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1 fw-normal">{{ done_tasks|length }}</span>
+  </button>
+  <button class="task-tab btn btn-sm btn-outline-secondary" data-filter="all"    onclick="filterTasks(this)">
+    All
+  </button>
+
+  {# Category filter — right side #}
+  {% set cats = tasks | map(attribute='category') | unique | list %}
+  {% if cats | length > 1 %}
+  <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+    <span class="small text-muted">Category:</span>
+    <button class="cat-btn btn btn-xs active" data-cat="all" onclick="filterCat(this)">All</button>
+    {% for cat in cats %}
+      <button class="cat-btn btn btn-xs" data-cat="{{ cat }}" onclick="filterCat(this)">{{ cat }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{# ── Task table ───────────────────────────────────────────────────────────── #}
+<div class="table-card">
+  <table class="table mb-0" id="tasks-table">
+    <thead>
+      <tr>
+        <th style="width:36px;"></th>
+        <th>Task</th>
+        <th>Category</th>
+        {% if current_user.is_admin() %}<th>Assigned To</th>{% endif %}
+        <th>Due</th>
+        <th>Recurrence</th>
+        <th>Priority</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in tasks %}
+      <tr class="task-row"
+          data-status="{{ 'done' if task.status == 'Done' else ('overdue' if task.is_overdue else 'open') }}"
+          data-cat="{{ task.category }}"
+          {% if task.status == 'Done' %}style="opacity:.55;"{% endif %}>
+
+        {# Status toggle circle #}
+        <td class="text-center" style="vertical-align:middle;">
+          <form method="POST" action="{{ url_for('tasks.set_status', task_id=task.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if task.status == 'Done' %}
+              <input type="hidden" name="status" value="Pending">
+              <button class="status-circle done" title="Reopen task" type="submit">
+                <i class="bi bi-check-lg"></i>
+              </button>
+            {% elif task.status == 'In Progress' %}
+              <input type="hidden" name="status" value="Done">
+              <button class="status-circle in-progress" title="Mark complete" type="submit">
+                <i class="bi bi-arrow-right"></i>
+              </button>
+            {% else %}
+              <input type="hidden" name="status" value="In Progress">
+              <button class="status-circle pending" title="Start task" type="submit">
+              </button>
+            {% endif %}
+          </form>
+        </td>
+
+        <td style="vertical-align:middle;">
+          <div class="fw-medium {% if task.status == 'Done' %}text-decoration-line-through{% endif %}">
+            {{ task.title }}
+          </div>
+          {% if task.description %}
+            <div class="text-muted small">{{ task.description | truncate(80) }}</div>
+          {% endif %}
+          {% if task.status == 'In Progress' %}
+            <span class="badge bg-primary-subtle text-primary-emphasis" style="font-size:10px;">In Progress</span>
+          {% endif %}
+        </td>
+
+        <td class="text-muted" style="vertical-align:middle;">
+          <span class="badge bg-secondary-subtle text-secondary-emphasis fw-normal">{{ task.category }}</span>
+        </td>
+
+        {% if current_user.is_admin() %}
+        <td class="text-muted" style="vertical-align:middle;">
+          {{ task.assigned_to.name if task.assigned_to else "—" }}
+        </td>
+        {% endif %}
+
+        <td style="vertical-align:middle;" class="text-nowrap">
+          {% if task.due_date %}
+            {% if task.is_overdue %}
+              <span class="text-danger fw-medium">{{ task.due_date.strftime("%b %d") }}</span>
+              <div class="text-danger" style="font-size:11px;">{{ (-task.days_until_due) }}d overdue</div>
+            {% elif task.days_until_due == 0 %}
+              <span class="text-warning-emphasis fw-medium">Today</span>
+            {% elif task.days_until_due <= 7 %}
+              <span class="text-warning-emphasis">{{ task.due_date.strftime("%b %d") }}</span>
+              <div class="text-warning-emphasis" style="font-size:11px;">{{ task.days_until_due }}d left</div>
+            {% else %}
+              <span class="text-muted">{{ task.due_date.strftime("%b %d, %Y") }}</span>
+            {% endif %}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+
+        <td style="vertical-align:middle;">
+          {% if task.recurrence and task.recurrence != 'None' %}
+            <span class="badge bg-info-subtle text-info-emphasis fw-normal" style="font-size:10px;">
+              <i class="bi bi-arrow-repeat me-1"></i>{{ task.recurrence }}
+            </span>
+          {% else %}
+            <span class="text-muted small">—</span>
+          {% endif %}
+        </td>
+
+        <td style="vertical-align:middle;">
+          {% if task.priority == 'High' %}
+            <span class="badge bg-danger-subtle text-danger-emphasis fw-normal">High</span>
+          {% elif task.priority == 'Medium' %}
+            <span class="badge bg-warning-subtle text-warning-emphasis fw-normal">Medium</span>
+          {% else %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis fw-normal">Low</span>
+          {% endif %}
+        </td>
+
+        {% set can_manage = current_user.is_admin() or (current_user.employee and task.assigned_to_id == current_user.employee.id) %}
+        <td class="text-nowrap" style="vertical-align:middle;">
+          {% if can_manage %}
+          <a href="{{ url_for('tasks.edit', task_id=task.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+          <form method="POST" action="{{ url_for('tasks.delete', task_id=task.id) }}" class="d-inline"
+                onsubmit="return confirm('Delete this task?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+          {% endif %}
+        </td>
+
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div id="no-tasks" class="empty-state" style="display:none;">
+    <i class="bi bi-check2-all"></i>
+    <p class="mb-0">No tasks match the selected filter.</p>
+  </div>
+</div>
+
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-check2-square fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-3">No tasks yet.</p>
+  <a href="{{ url_for('tasks.add') }}" class="btn btn-dark">Create First Task</a>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeStatus = 'open';
+  let activeCat    = 'all';
+
+  function applyFilters() {
+    const q = (document.getElementById('task-search')?.value || '').toLowerCase();
+    const rows = document.querySelectorAll('.task-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const s = row.dataset.status;
+      const c = row.dataset.cat;
+      const statusOk = activeStatus === 'all'
+        || (activeStatus === 'open'    && (s === 'open' || s === 'overdue'))
+        || (activeStatus === 'overdue' && s === 'overdue')
+        || (activeStatus === 'done'    && s === 'done');
+      const catOk = activeCat === 'all' || c === activeCat;
+      const searchOk = !q || row.textContent.toLowerCase().includes(q);
+      if (statusOk && catOk && searchOk) { row.style.display = ''; visible++; }
+      else                               { row.style.display = 'none'; }
+    });
+    document.getElementById('no-tasks').style.display = visible === 0 ? 'block' : 'none';
+  }
+
+  function filterTasks(btn) {
+    document.querySelectorAll('.task-tab').forEach(b => {
+      b.classList.remove('btn-dark'); b.classList.add('btn-outline-secondary');
+    });
+    btn.classList.add('btn-dark'); btn.classList.remove('btn-outline-secondary');
+    activeStatus = btn.dataset.filter;
+    applyFilters();
+  }
+
+  function filterCat(btn) {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeCat = btn.dataset.cat;
+    applyFilters();
+  }
+
+  // Apply default filter on load
+  applyFilters();
+</script>
+
+<style>
+  .status-circle {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid #cbd5e1; background: transparent;
+    cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; transition: all .15s; padding: 0;
+    font-size: 12px; color: #fff;
+  }
+  .status-circle.pending:hover { border-color: #64748b; background: #f1f5f9; }
+  .status-circle.in-progress   { border-color: #3b82f6; background: #3b82f6; }
+  .status-circle.done          { border-color: #22c55e; background: #22c55e; }
+
+  .btn-xs {
+    font-size: 11px; padding: 2px 10px; border-radius: 20px;
+    border: 1px solid #cbd5e1; background: #fff; color: #475569;
+    cursor: pointer; transition: background .15s;
+  }
+  .btn-xs:hover  { background: #f1f5f9; border-color: #94a3b8; }
+  .btn-xs.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+</style>
+{% endblock %}

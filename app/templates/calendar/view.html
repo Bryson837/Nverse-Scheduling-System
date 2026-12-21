@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Calendar — Nverse Scheduling{% endblock %}
+{% block page_title %}Calendar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Calendar</h1>
+    <p class="subtitle">Project milestones, deadlines, and start dates.</p>
+  </div>
+</div>
+
+{# ── Legend ───────────────────────────────────────────────────────────────── #}
+<div class="d-flex flex-wrap gap-3 mb-3 align-items-center">
+  <span class="small text-muted">Legend:</span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#22c55e;display:inline-block;"></span>
+    Project Start
+  </span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#ef4444;display:inline-block;"></span>
+    Deadline
+  </span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#64748b;display:inline-block;"></span>
+    Milestone — Not Started
+  </span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#3b82f6;display:inline-block;"></span>
+    Milestone — In Progress
+  </span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#94a3b8;display:inline-block;"></span>
+    Milestone — Complete
+  </span>
+  <span class="d-flex align-items-center gap-1 small">
+    <span style="width:10px;height:10px;border-radius:2px;background:#8b5cf6;display:inline-block;"></span>
+    Admin Task
+  </span>
+</div>
+
+{# ── Calendar container ───────────────────────────────────────────────────── #}
+<div class="card p-3">
+  <div id="calendar"></div>
+</div>
+
+{# ── Event tooltip ────────────────────────────────────────────────────────── #}
+<div id="cal-tooltip" style="
+  display:none;
+  position:fixed;
+  z-index:9999;
+  background:#1e293b;
+  color:#f1f5f9;
+  font-size:12px;
+  padding:8px 12px;
+  border-radius:6px;
+  max-width:220px;
+  pointer-events:none;
+  box-shadow:0 4px 12px rgba(0,0,0,.25);
+"></div>
+
+{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet" />
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const tooltip = document.getElementById('cal-tooltip');
+
+  const calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    initialView: 'dayGridMonth',
+    height: 'auto',
+    firstDay: 1,   // week starts Monday
+
+    headerToolbar: {
+      left:   'prev,next today',
+      center: 'title',
+      right:  'dayGridMonth,listMonth',
+    },
+
+    buttonText: {
+      today:     'Today',
+      month:     'Month',
+      listMonth: 'List',
+    },
+
+    events: '{{ url_for("calendar.events") }}',
+
+    // Navigate to project detail on click
+    eventClick: function (info) {
+      info.jsEvent.preventDefault();
+      if (info.event.url) {
+        window.location.href = info.event.url;
+      }
+    },
+
+    // Show tooltip on hover
+    eventMouseEnter: function (info) {
+      const props = info.event.extendedProps;
+      let html = `<strong>${info.event.title.replace(/^[▶⚑●] /, '')}</strong>`;
+      if (props.project && props.type === 'milestone') {
+        html += `<br><span style="opacity:.7;">${props.project}</span>`;
+      }
+      if (props.type === 'milestone') {
+        html += `<br><span style="opacity:.7;">Status: ${props.status}</span>`;
+      }
+      if (props.type === 'deadline') {
+        html += `<br><span style="opacity:.7;color:#fca5a5;">Deadline</span>`;
+      }
+      if (props.type === 'start') {
+        html += `<br><span style="opacity:.7;color:#86efac;">Project Start</span>`;
+      }
+      tooltip.innerHTML = html;
+      tooltip.style.display = 'block';
+    },
+
+    eventMouseLeave: function () {
+      tooltip.style.display = 'none';
+    },
+
+    // Style completed milestones with a strikethrough
+    eventDidMount: function (info) {
+      if (info.event.extendedProps.status === 'Complete') {
+        info.el.style.textDecoration = 'line-through';
+        info.el.style.opacity = '0.6';
+      }
+    },
+  });
+
+  calendar.render();
+
+  // Move tooltip with mouse
+  document.addEventListener('mousemove', function (e) {
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top  = (e.clientY + 14) + 'px';
+  });
+});
+</script>
+
+<style>
+  /* Tighten FullCalendar to match app font */
+  .fc {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+  .fc .fc-toolbar-title { font-size: 16px; font-weight: 600; }
+  .fc .fc-button {
+    background: #1e293b;
+    border-color: #1e293b;
+    font-size: 12px;
+    padding: 4px 12px;
+  }
+  .fc .fc-button:hover, .fc .fc-button-active {
+    background: #334155 !important;
+    border-color: #334155 !important;
+  }
+  .fc-event { cursor: pointer; font-size: 11px; }
+  .fc-daygrid-event { border-radius: 3px; }
+  .fc-list-event:hover td { background: #f8fafc; }
+</style>
+{% endblock %}

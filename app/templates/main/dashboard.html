@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% from "macros.html" import project_status_badge, milestone_status_badge, phase_badge %}
+{% block title %}Dashboard — Nverse Scheduling{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="subtitle">Welcome back, {{ current_user.username }}.</p>
+  </div>
+</div>
+
+{% if current_user.is_admin() %}
+
+{# ── First-run onboarding ─────────────────────────────────────────────────── #}
+{% if not projects and not employees %}
+<div class="card p-4 mb-4" style="border-left:3px solid #3b82f6;background:#f0f7ff;">
+  <h5 class="mb-3"><i class="bi bi-rocket-takeoff me-2 text-primary"></i>Welcome to Nverse Scheduling</h5>
+  <p class="text-muted small mb-3">Get started in three steps:</p>
+  <div class="d-flex flex-column gap-2">
+    <a href="{{ url_for('clients.add') }}" class="d-flex align-items-center gap-3 text-decoration-none text-dark p-2 rounded" style="background:#fff;border:1px solid #e2e8f0;">
+      <span class="d-flex align-items-center justify-content-center rounded-circle fw-bold text-white" style="width:28px;height:28px;min-width:28px;background:#3b82f6;font-size:13px;">1</span>
+      <div>
+        <div class="fw-medium">Add your first client</div>
+        <div class="text-muted small">Projects are linked to clients, so start here.</div>
+      </div>
+      <i class="bi bi-arrow-right ms-auto text-muted"></i>
+    </a>
+    <a href="{{ url_for('projects.add') }}" class="d-flex align-items-center gap-3 text-decoration-none text-dark p-2 rounded" style="background:#fff;border:1px solid #e2e8f0;opacity:.5;pointer-events:none;">
+      <span class="d-flex align-items-center justify-content-center rounded-circle fw-bold text-white" style="width:28px;height:28px;min-width:28px;background:#94a3b8;font-size:13px;">2</span>
+      <div>
+        <div class="fw-medium">Create a project</div>
+        <div class="text-muted small">Add phases, budget hours, and deadlines.</div>
+      </div>
+    </a>
+    <a href="{{ url_for('employees.add') }}" class="d-flex align-items-center gap-3 text-decoration-none text-dark p-2 rounded" style="background:#fff;border:1px solid #e2e8f0;opacity:.5;pointer-events:none;">
+      <span class="d-flex align-items-center justify-content-center rounded-circle fw-bold text-white" style="width:28px;height:28px;min-width:28px;background:#94a3b8;font-size:13px;">3</span>
+      <div>
+        <div class="fw-medium">Add employees and assign them</div>
+        <div class="text-muted small">Track workload and log hours per project.</div>
+      </div>
+    </a>
+  </div>
+</div>
+{% endif %}
+
+{# ── Admin stat cards ─────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-primary-subtle text-primary">
+        <i class="bi bi-folder2-open"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ projects | length }}</div>
+        <div class="stat-label">Projects</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-success-subtle text-success">
+        <i class="bi bi-people"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ employees | length }}</div>
+        <div class="stat-label">Employees</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-warning-subtle text-warning-emphasis">
+        <i class="bi bi-calendar-check"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ upcoming | length }}</div>
+        <div class="stat-label">Due Soon</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-info-subtle text-info">
+        <i class="bi bi-clock-history"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ total_hours }}</div>
+        <div class="stat-label">Hrs Allocated / wk</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── Phase distribution ────────────────────────────────────────────────────── #}
+{% if phase_counts %}
+<div class="table-card mb-3">
+  <div class="card-header-row">
+    <h5>Projects by Phase</h5>
+    <a href="{{ url_for('projects.list') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+  </div>
+  <div class="p-3">
+    <div class="d-flex flex-wrap gap-3">
+      {% for phase, count in phase_counts.items() %}
+        {% if count > 0 %}
+        <a href="{{ url_for('projects.list') }}" class="text-decoration-none">
+          <div class="d-flex align-items-center gap-2">
+            {{ phase_badge(phase) }}
+            <span class="fw-medium">{{ count }}</span>
+          </div>
+        </a>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+
+  {# Upcoming milestones #}
+  <div class="col-12 col-lg-6">
+    <div class="table-card h-100">
+      <div class="card-header-row">
+        <h5>Upcoming Milestones</h5>
+      </div>
+      {% if upcoming %}
+        <table class="table">
+          <thead>
+            <tr><th>Milestone</th><th>Project</th><th>Due</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for m in upcoming %}
+            <tr>
+              <td>{{ m.milestone }}</td>
+              <td>
+                <a href="{{ url_for('projects.detail', project_id=m.project_id) }}"
+                   class="text-decoration-none text-dark">{{ m.project.name }}</a>
+              </td>
+              <td class="text-nowrap text-muted">{{ m.due_date.strftime("%b %d") }}</td>
+              <td>{{ milestone_status_badge(m.completion_status) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-calendar-check"></i>
+          <p class="mb-0">No upcoming milestones.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Active projects #}
+  <div class="col-12 col-lg-6">
+    <div class="table-card h-100">
+      <div class="card-header-row">
+        <h5>Active Projects</h5>
+        <a href="{{ url_for('projects.add') }}" class="btn btn-sm btn-dark">
+          <i class="bi bi-plus me-1"></i> New
+        </a>
+      </div>
+      {% set active = projects | selectattr('status', 'equalto', 'Active') | list %}
+      {% if active %}
+        <table class="table">
+          <thead><tr><th>Project</th><th>Phase</th><th>Client</th></tr></thead>
+          <tbody>
+            {% for p in active %}
+            <tr>
+              <td>
+                <a href="{{ url_for('projects.detail', project_id=p.id) }}"
+                   class="fw-medium text-decoration-none text-dark">
+                  {% if p.project_number %}<span class="text-muted me-1" style="font-size:11px;">{{ p.project_number }}</span>{% endif %}
+                  {{ p.name }}
+                </a>
+              </td>
+              <td>{{ phase_badge(p.phase) }}</td>
+              <td class="text-muted">{{ p.client.name }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-folder2"></i>
+          <p class="mb-2">No active projects.</p>
+          <a href="{{ url_for('projects.add') }}" class="btn btn-sm btn-dark">Add First Project</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ── Employee workload ─────────────────────────────────────────────────────── #}
+<div class="table-card">
+  <div class="card-header-row">
+    <h5>Employee Workload</h5>
+    <a href="{{ url_for('employees.list') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+  </div>
+  {% if employees %}
+    <table class="table">
+      <thead>
+        <tr><th>Name</th><th>Position</th><th>Capacity</th><th>Allocated</th><th>Load</th></tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+          {% set alloc = emp.total_allocated_hours %}
+          {% set pct = emp.utilization_pct %}
+        <tr>
+          <td>
+            <a href="{{ url_for('employees.detail', employee_id=emp.id) }}"
+               class="fw-medium text-decoration-none text-dark">{{ emp.name }}</a>
+          </td>
+          <td class="text-muted">{{ emp.position or "—" }}</td>
+          <td>{{ emp.availability_hours }}h</td>
+          <td>{{ alloc }}h</td>
+          <td style="min-width:130px;">
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height:5px;border-radius:3px;">
+                <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 80 %}bg-warning{% else %}bg-success{% endif %}"
+                     style="width:{{ pct }}%;"></div>
+              </div>
+              <span class="small text-muted" style="min-width:34px;">{{ pct }}%</span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-people"></i>
+      <p class="mb-2">No employees yet.</p>
+      <a href="{{ url_for('employees.add') }}" class="btn btn-sm btn-dark">Add First Employee</a>
+    </div>
+  {% endif %}
+</div>
+
+{% else %}
+
+{# ── Employee dashboard ───────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-6">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-primary-subtle text-primary">
+        <i class="bi bi-folder2-open"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ assignments | length }}</div>
+        <div class="stat-label">My Projects</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-warning-subtle text-warning-emphasis">
+        <i class="bi bi-calendar-event"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ upcoming | length }}</div>
+        <div class="stat-label">Upcoming Milestones</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="table-card mb-3">
+  <div class="card-header-row"><h5>My Assignments</h5></div>
+  {% if assignments %}
+    <table class="table">
+      <thead><tr><th>Project</th><th>Phase</th><th>Client</th><th>My Role</th><th>Hours/Week</th></tr></thead>
+      <tbody>
+        {% for a in assignments %}
+        <tr>
+          <td>
+            <a href="{{ url_for('projects.detail', project_id=a.project_id) }}"
+               class="fw-medium text-decoration-none text-dark">
+              {% if a.project.project_number %}
+                <span class="text-muted me-1" style="font-size:11px;">{{ a.project.project_number }}</span>
+              {% endif %}
+              {{ a.project.name }}
+            </a>
+          </td>
+          <td>{{ phase_badge(a.project.phase) }}</td>
+          <td class="text-muted">{{ a.project.client.name }}</td>
+          <td>{{ a.role or "—" }}</td>
+          <td>{{ a.hours_allocated }}h</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-folder2"></i>
+      <p class="mb-0">You have no project assignments yet.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% if upcoming %}
+<div class="table-card">
+  <div class="card-header-row"><h5>Upcoming Milestones on My Projects</h5></div>
+  <table class="table">
+    <thead><tr><th>Milestone</th><th>Project</th><th>Due Date</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for m in upcoming %}
+      <tr>
+        <td>{{ m.milestone }}</td>
+        <td>{{ m.project.name }}</td>
+        <td class="text-muted">{{ m.due_date.strftime("%b %d, %Y") }}</td>
+        <td>{{ milestone_status_badge(m.completion_status) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── Log hours prompt ─────────────────────────────────────────────────────── #}
+{% if current_user.employee %}
+<div class="card p-4 mt-3 d-flex flex-row align-items-center justify-content-between gap-3"
+     style="border-left:3px solid #3b82f6;">
+  <div>
+    <div class="fw-medium mb-1">Log this week's hours</div>
+    <div class="text-muted small">Keep your timesheet current so the team can track project progress accurately.</div>
+  </div>
+  <a href="{{ url_for('timelog.sheet') }}" class="btn btn-dark btn-sm text-nowrap">
+    <i class="bi bi-pencil-square me-1"></i> Log Hours
+  </a>
+</div>
+{% else %}
+<div class="card p-4 mt-3 border-warning-subtle bg-warning-subtle">
+  <p class="mb-0 text-warning-emphasis small">
+    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+    Your account is not linked to an employee record. Ask an admin to link your account in the Employees section.
+  </p>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

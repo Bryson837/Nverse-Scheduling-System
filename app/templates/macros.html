@@ -1,0 +1,49 @@
+{% macro project_status_badge(status) %}
+  {% if status == "Active" %}
+    <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+  {% elif status == "Completed" %}
+    <span class="badge bg-primary-subtle text-primary-emphasis">Completed</span>
+  {% else %}
+    <span class="badge bg-warning-subtle text-warning-emphasis">On Hold</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro priority_badge(priority) %}
+  {% if priority == "High" %}
+    <span class="badge bg-danger-subtle text-danger-emphasis">High</span>
+  {% elif priority == "Medium" %}
+    <span class="badge bg-warning-subtle text-warning-emphasis">Medium</span>
+  {% else %}
+    <span class="badge bg-secondary-subtle text-secondary-emphasis">Low</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro milestone_status_badge(status) %}
+  {% if status == "Complete" %}
+    <span class="badge bg-success-subtle text-success-emphasis">Complete</span>
+  {% elif status == "In Progress" %}
+    <span class="badge bg-primary-subtle text-primary-emphasis">In Progress</span>
+  {% else %}
+    <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Started</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro phase_badge(phase) %}
+  {% if phase == "Pre-Design" %}
+    <span class="badge bg-secondary-subtle text-secondary-emphasis">Pre-Design</span>
+  {% elif phase == "Schematic Design" %}
+    <span class="badge bg-info-subtle text-info-emphasis">SD</span>
+  {% elif phase == "Design Development" %}
+    <span class="badge bg-primary-subtle text-primary-emphasis">DD</span>
+  {% elif phase == "Construction Documents" %}
+    <span class="badge bg-warning-subtle text-warning-emphasis">CD</span>
+  {% elif phase == "Bidding" %}
+    <span class="badge" style="background:#fff3cd;color:#664d03;">Bid</span>
+  {% elif phase == "Construction Administration" %}
+    <span class="badge bg-success-subtle text-success-emphasis">CA</span>
+  {% elif phase == "Completed" %}
+    <span class="badge bg-dark text-white">Done</span>
+  {% else %}
+    <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ phase }}</span>
+  {% endif %}
+{% endmacro %}

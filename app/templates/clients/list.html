@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Clients — Nverse Scheduling{% endblock %}
+{% block page_title %}Clients{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Clients</h1>
+    <p class="subtitle">Client records linked to projects.</p>
+  </div>
+  <a href="{{ url_for('clients.add') }}" class="btn btn-dark">
+    <i class="bi bi-building-add me-1"></i> Add Client
+  </a>
+</div>
+
+{% if clients %}
+<div class="mb-3">
+  <div class="input-group input-group-sm" style="max-width:340px;">
+    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" id="client-search" class="form-control" placeholder="Search clients…" oninput="filterClients()">
+  </div>
+</div>
+<div class="table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Contact</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Projects</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in clients %}
+      <tr>
+        <td>
+          <a href="{{ url_for('clients.detail', client_id=c.id) }}"
+             class="fw-medium text-decoration-none text-dark">{{ c.name }}</a>
+        </td>
+        <td class="text-muted">{{ c.contact_name or "—" }}</td>
+        <td class="text-muted">{{ c.contact_email or "—" }}</td>
+        <td class="text-muted">{{ c.contact_phone or "—" }}</td>
+        <td>
+          <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ c.projects | length }}</span>
+        </td>
+        <td>
+          <a href="{{ url_for('clients.detail', client_id=c.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">View</a>
+          <a href="{{ url_for('clients.edit', client_id=c.id) }}"
+             class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+          <form method="POST" action="{{ url_for('clients.delete', client_id=c.id) }}" class="d-inline"
+                onsubmit="return confirm('Delete {{ c.name }}? This will also delete all their projects.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div id="no-client" class="empty-state" style="display:none;">
+    <i class="bi bi-search"></i>
+    <p class="mb-0">No clients match your search.</p>
+  </div>
+</div>
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-building fs-1 text-muted d-block mb-3" style="opacity:0.3;"></i>
+  <p class="text-muted mb-3">No clients yet. Clients must be added before creating projects.</p>
+  <a href="{{ url_for('clients.add') }}" class="btn btn-dark">Add First Client</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterClients() {
+    const q = document.getElementById('client-search').value.toLowerCase();
+    const rows = document.querySelectorAll('tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = !q || row.textContent.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-client').style.display = visible === 0 ? 'block' : 'none';
+  }
+</script>
+{% endblock %}
